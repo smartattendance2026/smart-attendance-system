@@ -1,0 +1,9 @@
+{
+    "name": "Smart Attendance System",
+    "short_name": "Smart Attendance",
+    "start_url": "/",
+    "display": "standalone",
+    "background_color": "#f2f2f2",
+    "theme_color": "#2563eb",
+    "orientation": "portrait"
+}
