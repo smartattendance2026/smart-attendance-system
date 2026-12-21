@@ -123,7 +123,7 @@ let students=JSON.parse(localStorage.getItem("students")||"[]");
  [49,"Sahil"], [50,"Suman"]
 ];
 
-if (students.length === 0) {
+if (students.length < 50) {
  students = defaultStudents.map(([roll,name]) => ({
    roll: String(roll),
    name: name,
