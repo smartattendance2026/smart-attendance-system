@@ -107,6 +107,30 @@ footer{text-align:center;padding:20px;color:#777}
 
 <script>
 let students=JSON.parse(localStorage.getItem("students")||"[]");
+ const defaultStudents = [
+ [1,"Aarav"], [2,"Aditi"], [3,"Aisha"], [4,"Akash"],
+ [5,"Alina"], [6,"Aman"], [7,"Ananya"], [8,"Arjun"],
+ [9,"Aisha"], [10,"Ayush"], [11,"Bhavana"], [12,"Chitra"],
+ [13,"Dev"], [14,"Diya"], [15,"Gaurav"], [16,"Isha"],
+ [17,"Kabir"], [18,"Kavya"], [19,"Kiran"], [20,"Krishna"],
+ [21,"Meera"], [22,"Mohan"], [23,"Neha"], [24,"Nikhil"],
+ [25,"Pooja"], [26,"Priya"], [27,"Rahul"], [28,"Riya"],
+ [29,"Rohan"], [30,"Sana"], [31,"Sanjay"], [32,"Sneha"],
+ [33,"Sonia"], [34,"Tanya"], [35,"Varun"], [36,"Vijay"],
+ [37,"Vikram"], [38,"Yash"], [39,"Zara"], [40,"Zoya"],
+ [41,"Aditya"], [42,"Anjali"], [43,"Deepak"], [44,"Farhan"],
+ [45,"Harish"], [46,"Manu"], [47,"Naveen"], [48,"Ravi"],
+ [49,"Sahil"], [50,"Suman"]
+];
+
+if (students.length === 0) {
+ students = defaultStudents.map(([roll,name]) => ({
+   roll: String(roll),
+   name: name,
+   className: "Class"
+ }));
+ localStorage.setItem("students", JSON.stringify(students));
+}
 let records=JSON.parse(localStorage.getItem("records")||"{}");
 
 function today(){
@@ -258,4 +282,5 @@ function dashboard(){
 show("home");
 </script>
 </body>
+ 
 </html>
