@@ -36,6 +36,7 @@ footer{text-align:center;padding:20px;color:#777}
 <button onclick="show('home')">Home</button>
 <button onclick="show('register')">Registration</button>
 <button onclick="show('students')">Students</button>
+ <button onclick="show('studentPage')">Students List</button>
 <button onclick="show('attendance')">Attendance</button>
 <button onclick="show('reports')">Reports</button>
 </nav>
@@ -100,7 +101,23 @@ footer{text-align:center;padding:20px;color:#777}
 <button class="action" onclick="downloadCSV()">Download CSV</button>
 </div>
 </section>
-
+<section id="studentPage" class="section">
+  <div class="card">
+    <h2>Students List</h2>
+    <input type="text" id="searchStudent"
+           placeholder="Search student name or roll number">
+    <table>
+      <thead>
+        <tr>
+          <th>Roll No</th>
+          <th>Name</th>
+          <th>Class</th>
+        </tr>
+      </thead>
+      <tbody id="allStudentsTable"></tbody>
+    </table>
+  </div>
+</section>
 </main>
 
 <footer>Smart Attendance System © 2026</footer>
@@ -150,6 +167,7 @@ function show(id){
  document.getElementById(id).style.display="block";
  if(id==="home")dashboard();
  if(id==="students")studentList();
+ if(id==="studentPage")showAllStudents();
  if(id==="attendance")attendanceList();
  if(id==="reports")makeReport();
 }
@@ -182,6 +200,34 @@ function esc(value){
 }
 
 function studentList(){
+ function showAllStudents(){document.getElementById("searchStudent").addEventListener("input", function(){
+ let q = this.value.toLowerCase();
+
+ let filtered = students.filter(s =>
+  String(s.roll).toLowerCase().includes(q) ||
+  s.name.toLowerCase().includes(q)
+ );
+
+ document.getElementById("allStudentsTable").innerHTML =
+ filtered.map(s => `
+  <tr>
+   <td>${esc(s.roll)}</td>
+   <td>${esc(s.name)}</td>
+   <td>${esc(s.className || "-")}</td>
+  </tr>
+ `).join("");
+});
+ document.getElementById("searchStudent").value = "";                          
+ let table = document.getElementById("allStudentsTable");
+
+ table.innerHTML = students.map(s => `
+  <tr>
+   <td>${esc(s.roll)}</td>
+   <td>${esc(s.name)}</td>
+   <td>${esc(s.className || "-")}</td>
+  </tr>
+ `).join("");
+}
  document.getElementById("studentCount").textContent=
  "Total Students: "+students.length+"/50";
  document.getElementById("studentTable").innerHTML=students.map((s,i)=>`
