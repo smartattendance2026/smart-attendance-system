@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Smart Attendance System</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial,sans-serif;margin:0;background:#f1f5f9;color:#172554}
@@ -11,7 +12,7 @@ header{background:#173b70;color:white;padding:22px;text-align:center}
 nav{display:flex;flex-wrap:wrap;justify-content:center;background:#244d83}
 nav button{background:none;color:white;border:0;padding:14px;cursor:pointer}
 nav button:hover{background:#37649b}
-main{max-width:950px;margin:20px auto;padding:15px}
+main{max-width:1000px;margin:20px auto;padding:15px}
 .card{background:white;padding:20px;margin-bottom:18px;border-radius:12px;box-shadow:0 2px 8px #0001}
 h2{color:#244d83}
 input,select{padding:11px;margin:6px 0;width:100%;border:1px solid #bbb;border-radius:6px}
@@ -22,6 +23,11 @@ th,td{padding:10px;border:1px solid #ddd;text-align:left}
 th{background:#e4edf8}
 .section{display:none}
 .stat{display:inline-block;background:#e6efff;padding:15px;margin:5px;border-radius:8px}
+.risk{color:#ef4444;font-weight:bold}
+.warn{color:#f59e0b;font-weight:bold}
+.safe{color:#22c55e;font-weight:bold}
+.chartBox{display:flex;gap:20px;flex-wrap:wrap}
+.chartBox>div{flex:1;min-width:280px;background:white;padding:15px;border-radius:12px}
 footer{text-align:center;padding:20px;color:#777}
 </style>
 </head>
@@ -29,7 +35,7 @@ footer{text-align:center;padding:20px;color:#777}
 
 <header>
 <h1>Smart Attendance System</h1>
-<p>Student Registration & Attendance Management</p>
+<p>Student Registration & Attendance Management + AI Prediction</p>
 </header>
 
 <nav>
@@ -38,20 +44,20 @@ footer{text-align:center;padding:20px;color:#777}
 <button onclick="show('students')">Students</button>
 <button onclick="show('studentPage')">Students List + Search</button>
 <button onclick="show('attendance')">Attendance</button>
-<button onclick="show('reports')">Reports</button>
+<button onclick="show('reports')">Reports & AI</button>
 </nav>
 
 <main>
 
-<!-- FIXED DASHBOARD -->
 <section id="home" class="section">
 <div class="card">
 <h2>Dashboard</h2>
-<p>Welcome to Smart Attendance Management System.</p>
 <div class="stat">Total Students: <b id="total">0</b></div>
 <div class="stat">Present Today: <b id="present">0</b></div>
 <div class="stat">Absent Today: <b id="absent">0</b></div>
-<div class="stat">Low Attendance: <b id="low">0</b></div>
+<div class="stat">Low Attendance (&lt;75%): <b id="low">0</b></div>
+<h3>Last 7 Days Attendance</h3>
+<canvas id="weekChart" height="110"></canvas>
 <h3>Today's Absent List</h3>
 <div id="absentList"></div>
 </div>
@@ -61,102 +67,95 @@ footer{text-align:center;padding:20px;color:#777}
 <div class="card">
 <h2>Student Registration</h2>
 <form id="studentForm">
-<label>Student Name</label>
-<input id="name" required placeholder="Enter student name">
-<label>Roll Number</label>
-<input id="roll" required placeholder="Enter roll number">
-<label>Class / Department</label>
-<input id="className" required placeholder="Enter class">
+<label>Student Name</label><input id="name" required placeholder="Enter student name">
+<label>Roll Number</label><input id="roll" required placeholder="Enter roll number">
+<label>Class / Department</label><input id="className" required placeholder="Enter class">
 <button class="action" type="submit">Register Student</button>
-</form>
-<p id="message"></p>
+</form><p id="message"></p>
 </div>
 </section>
 
 <section id="students" class="section">
 <div class="card">
-<h2>Student List</h2>
-<p id="studentCount"></p>
-<table>
-<thead><tr><th>Roll No</th><th>Name</th><th>Class</th><th>Action</th></tr></thead>
-<tbody id="studentTable"></tbody>
-</table>
+<h2>Student List</h2><p id="studentCount"></p>
+<table><thead><tr><th>Roll No</th><th>Name</th><th>Class</th><th>Action</th></tr></thead>
+<tbody id="studentTable"></tbody></table>
 </div>
 </section>
 
 <section id="attendance" class="section">
 <div class="card">
 <h2>Mark Attendance</h2>
-<label>Select Date</label>
-<input type="date" id="attDate">
+<label>Select Date</label><input type="date" id="attDate">
+<div style="display:flex;gap:10px"><input type="text" id="attSearch" placeholder="🔍 Search in Attendance" onkeyup="attendanceList()">
+<button class="action" onclick="markAllPresent()">Mark All Present</button></div>
 <div id="attendanceList"></div>
 <button class="action" onclick="saveAttendance()">Save Attendance</button>
 <p id="attMessage"></p>
 </div>
 </section>
 
+<!-- STEP 4 + 5 -->
 <section id="reports" class="section">
 <div class="card">
-<h2>Attendance Reports</h2>
-<label>Select Date</label>
+<h2>Attendance Reports & Charts</h2>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<div style="flex:1">From <input type="date" id="fromDate"></div>
+<div style="flex:1">To <input type="date" id="toDate"></div>
+<div style="flex:1">Class <select id="repClass"><option value="All">All Classes</option></select></div>
+</div>
+<button class="action" onclick="updateReports()">Filter / Update Charts</button>
+<label>Select Date for Daily Report</label>
 <input type="date" id="reportDate">
 <button class="action" onclick="makeReport()">View Report</button>
 <div id="reportResult"></div>
 <button class="action" onclick="downloadCSV()">Download CSV</button>
 </div>
+
+<div class="chartBox">
+<div><h3>Class Wise Attendance %</h3><canvas id="classChart"></canvas></div>
+<div><h3>Present vs Absent (Today)</h3><canvas id="pieChart"></canvas></div>
+</div>
+
+<div class="card">
+<h2>🤖 AI At-Risk Prediction - Rule Based ML Model</h2>
+<p>Logic: &lt;75% = At Risk | 75-85% = Warning | &gt;85% = Safe<br>Predicted Next Month = Average - 5% if trend down</p>
+<table><thead><tr><th>Roll</th><th>Name</th><th>Attendance %</th><th>AI Status</th><th>AI Predicted Next Month</th></tr></thead>
+<tbody id="aiTable"></tbody></table>
+</div>
 </section>
 
 <section id="studentPage" class="section">
-  <div class="card">
-    <h2>Students List</h2>
-    <input type="text" id="searchStudent" placeholder="🔍 Search student name / roll number / class">
-    <table>
-      <thead><tr><th>Roll No</th><th>Name</th><th>Class</th></tr></thead>
-      <tbody id="allStudentsTable"></tbody>
-    </table>
-  </div>
+<div class="card">
+<h2>Students List</h2>
+<input type="text" id="searchStudent" placeholder="🔍 Search student name / roll number / class">
+<table><thead><tr><th>Roll No</th><th>Name</th><th>Class</th></tr></thead>
+<tbody id="allStudentsTable"></tbody></table>
+</div>
 </section>
 </main>
-
 <footer>Smart Attendance System © 2026</footer>
 
 <script>
 let students=JSON.parse(localStorage.getItem("students")||"[]");
 const defaultStudents = [
- [1,"Aarav"], [2,"Aditi"], [3,"Aisha"], [4,"Akash"],
- [5,"Alina"], [6,"Aman"], [7,"Ananya"], [8,"Arjun"],
- [9,"Ayesha"], [10,"Ayush"], [11,"Bhavana"], [12,"Chitra"],
- [13,"Dev"], [14,"Diya"], [15,"Gaurav"], [16,"Isha"],
- [17,"Kabir"], [18,"Kavya"], [19,"Kiran"], [20,"Krishna"],
- [21,"Meera"], [22,"Mohan"], [23,"Neha"], [24,"Nikhil"],
- [25,"Pooja"], [26,"Priya"], [27,"Rahul"], [28,"Riya"],
- [29,"Rohan"], [30,"Sana"], [31,"Sanjay"], [32,"Sneha"],
- [33,"Sonia"], [34,"Tanya"], [35,"Varun"], [36,"Vijay"],
- [37,"Vikram"], [38,"Yash"], [39,"Zara"], [40,"Zoya"],
- [41,"Aditya"], [42,"Anjali"], [43,"Deepak"], [44,"Farhan"],
- [45,"Harish"], [46,"Manu"], [47,"Naveen"], [48,"Ravi"],
- [49,"Sahil"], [50,"Suman"]
+ [1,"Aarav"],[2,"Aditi"],[3,"Aisha"],[4,"Akash"],[5,"Alina"],[6,"Aman"],[7,"Ananya"],[8,"Arjun"],[9,"Ayesha"],[10,"Ayush"],
+ [11,"Bhavana"],[12,"Chitra"],[13,"Dev"],[14,"Diya"],[15,"Gaurav"],[16,"Isha"],[17,"Kabir"],[18,"Kavya"],[19,"Kiran"],[20,"Krishna"],
+ [21,"Meera"],[22,"Mohan"],[23,"Neha"],[24,"Nikhil"],[25,"Pooja"],[26,"Priya"],[27,"Rahul"],[28,"Riya"],[29,"Rohan"],[30,"Sana"],
+ [31,"Sanjay"],[32,"Sneha"],[33,"Sonia"],[34,"Tanya"],[35,"Varun"],[36,"Vijay"],[37,"Vikram"],[38,"Yash"],[39,"Zara"],[40,"Zoya"],
+ [41,"Aditya"],[42,"Anjali"],[43,"Deepak"],[44,"Farhan"],[45,"Harish"],[46,"Manu"],[47,"Naveen"],[48,"Ravi"],[49,"Sahil"],[50,"Suman"]
 ];
-
-if (students.length < 50) {
- students = defaultStudents.map(([roll,name]) => ({
-   roll: String(roll),
-   name: name,
-   className: "Class 10 A"
- }));
- localStorage.setItem("students", JSON.stringify(students));
+if(students.length<50){
+ students=defaultStudents.map(([roll,name])=>({roll:String(roll),name:name,className:"Class 10 A"}));
+ localStorage.setItem("students",JSON.stringify(students));
 }
 let records=JSON.parse(localStorage.getItem("records")||"{}");
-
-function today(){ return new Date().toLocaleDateString("en-CA"); }
+function today(){return new Date().toLocaleDateString("en-CA");}
 document.getElementById("attDate").value=today();
 document.getElementById("reportDate").value=today();
-
-function saveData(){
- localStorage.setItem("students",JSON.stringify(students));
- localStorage.setItem("records",JSON.stringify(records));
-}
-
+document.getElementById("fromDate").value=today();
+document.getElementById("toDate").value=today();
+function saveData(){localStorage.setItem("students",JSON.stringify(students));localStorage.setItem("records",JSON.stringify(records));}
 function show(id){
  document.querySelectorAll(".section").forEach(s=>s.style.display="none");
  document.getElementById(id).style.display="block";
@@ -164,143 +163,140 @@ function show(id){
  if(id==="students")studentList();
  if(id==="studentPage")showAllStudents();
  if(id==="attendance")attendanceList();
- if(id==="reports")makeReport();
+ if(id==="reports"){makeReport();updateReports();updateAI();}
 }
-
 document.getElementById("studentForm").addEventListener("submit",function(e){
  e.preventDefault();
  let name=document.getElementById("name").value.trim();
  let roll=document.getElementById("roll").value.trim();
  let cls=document.getElementById("className").value.trim();
- if(students.length>=50){ alert("Maximum 50 students allowed!"); return; }
- if(students.some(s=>s.roll.toLowerCase()===roll.toLowerCase())){ alert("Roll number already exists!"); return; }
- students.push({name,roll,className:cls});
- saveData();
- this.reset();
- document.getElementById("message").textContent="Student registered successfully!";
- dashboard();
+ if(students.length>=50){alert("Maximum 50 students allowed!");return;}
+ if(students.some(s=>s.roll.toLowerCase()===roll.toLowerCase())){alert("Roll number already exists!");return;}
+ students.push({name,roll,className:cls});saveData();this.reset();
+ document.getElementById("message").textContent="Student registered successfully!";dashboard();
 });
-
-function esc(value){
- return String(value).replace(/[&<>"']/g,c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[c]);
-}
-
-// FIX 1 - studentList CLEANED
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function studentList(){
  document.getElementById("studentCount").textContent="Total Students: "+students.length+"/50";
- document.getElementById("studentTable").innerHTML=students.map((s,i)=>`
- <tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${esc(s.className)}</td>
- <td><button class="action danger" onclick="removeStudent(${i})">Delete</button></td></tr>`).join("");
+ document.getElementById("studentTable").innerHTML=students.map((s,i)=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${esc(s.className)}</td><td><button class="action danger" onclick="removeStudent(${i})">Delete</button></td></tr>`).join("");
 }
-
-// FIX 1 - showAllStudents SEPARATE + SEARCH FIXED
 function showAllStudents(){
- let searchBox = document.getElementById("searchStudent");
- searchBox.oninput = function(){
-  let q = this.value.toLowerCase();
-  let filtered = students.filter(s =>
-   String(s.roll).toLowerCase().includes(q) ||
-   s.name.toLowerCase().includes(q) ||
-   (s.className||"").toLowerCase().includes(q)
-  );
-  document.getElementById("allStudentsTable").innerHTML =
-  filtered.map(s => `<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${esc(s.className || "-")}</td></tr>`).join("");
+ let box=document.getElementById("searchStudent");
+ box.oninput=function(){
+  let q=this.value.toLowerCase();
+  let f=students.filter(s=>String(s.roll).toLowerCase().includes(q)||s.name.toLowerCase().includes(q)||(s.className||"").toLowerCase().includes(q));
+  document.getElementById("allStudentsTable").innerHTML=f.map(s=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${esc(s.className||"-")}</td></tr>`).join("");
  };
- searchBox.value = "";
- document.getElementById("allStudentsTable").innerHTML = students.map(s => `
-  <tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${esc(s.className || "-")}</td></tr>
- `).join("");
+ box.value="";
+ document.getElementById("allStudentsTable").innerHTML=students.map(s=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${esc(s.className||"-")}</td></tr>`).join("");
 }
+function removeStudent(i){if(confirm("Delete this student?")){students.splice(i,1);saveData();studentList();dashboard();}}
 
-function removeStudent(i){
- if(confirm("Delete this student?")){
-  students.splice(i,1);
-  saveData();
-  studentList();
-  dashboard();
- }
-}
-
-// FIX 2 - Attendance List
+// Attendance with Search + Mark All
 function attendanceList(){
  let date=document.getElementById("attDate").value;
- if(students.length == 0){
-  document.getElementById("attendanceList").textContent="Register students first.";
-  return;
- }
+ if(students.length==0){document.getElementById("attendanceList").textContent="Register students first.";return;}
+ let q=(document.getElementById("attSearch")?.value||"").toLowerCase();
  let data=records[date]||{};
- document.getElementById("attendanceList").innerHTML=
- students.map((s,i)=>`
- <div class="card">
- <b>${esc(s.name)}</b> (${esc(s.roll)}) - ${esc(s.className)}
- <select id="status${i}">
- <option value="Present" ${data[s.roll]==="Present"?"selected":""}>Present</option>
- <option value="Absent" ${data[s.roll]==="Absent"?"selected":""}>Absent</option>
- </select>
- </div>`).join("");
+ let filtered=students.filter(s=>s.name.toLowerCase().includes(q)||String(s.roll).includes(q));
+ document.getElementById("attendanceList").innerHTML=filtered.map(s=>{
+  let i=students.indexOf(s);
+  return `<div class="card"><b>${esc(s.name)}</b> (${esc(s.roll)}) - ${esc(s.className)} <select id="status${i}"><option value="Present" ${data[s.roll]==="Present"?"selected":""}>Present</option><option value="Absent" ${data[s.roll]==="Absent"?"selected":""}>Absent</option></select></div>`;
+ }).join("");
 }
-
+function markAllPresent(){students.forEach((s,i)=>{let el=document.getElementById("status"+i); if(el) el.value="Present";});}
 document.getElementById("attDate").addEventListener("change",attendanceList);
-
 function saveAttendance(){
  let date=document.getElementById("attDate").value;
  if(!date){alert("Select a date");return;}
  records[date]={};
- students.forEach((s,i)=>{
-  records[date][s.roll]=document.getElementById("status"+i).value;
+ students.forEach((s,i)=>{let el=document.getElementById("status"+i); if(el) records[date][s.roll]=el.value;});
+ saveData();document.getElementById("attMessage").textContent="Attendance saved successfully!";dashboard();
+}
+
+// --- HELPER: Calculate % per student ---
+function getAttendancePercent(){
+ let dates=Object.keys(records);
+ let result={};
+ students.forEach(s=>{
+  if(dates.length==0){result[s.roll]=100;return;}
+  let total=0,present=0;
+  dates.forEach(d=>{ if(records[d][s.roll]){total++; if(records[d][s.roll]==="Present") present++;} });
+  result[s.roll]= total==0?100:Math.round((present/total)*100);
  });
- saveData();
- document.getElementById("attMessage").textContent="Attendance saved successfully!";
- dashboard();
+ return result;
 }
 
 function makeReport(){
  let date=document.getElementById("reportDate").value;
- let data=records[date]||{};
- let p=0,a=0;
- let rows=students.map(s=>{
-  let status=data[s.roll]||"Not Marked";
-  if(status==="Present")p++;
-  if(status==="Absent")a++;
-  return `<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${esc(status)}</td></tr>`;
- }).join("");
- document.getElementById("reportResult").innerHTML=`
- <h3>Report for ${esc(date)}</h3>
- <p>Present: ${p} | Absent: ${a} | Not Marked: ${students.length-p-a}</p>
- <table><tr><th>Roll No</th><th>Name</th><th>Status</th></tr>${rows}</table>`;
+ let data=records[date]||{};let p=0,a=0;
+ let rows=students.map(s=>{let st=data[s.roll]||"Not Marked"; if(st==="Present")p++; if(st==="Absent")a++; return `<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${esc(st)}</td></tr>`;}).join("");
+ document.getElementById("reportResult").innerHTML=`<h3>Report for ${esc(date)}</h3><p>Present: ${p} | Absent: ${a} | Not Marked: ${students.length-p-a}</p><table><tr><th>Roll No</th><th>Name</th><th>Status</th></tr>${rows}</table>`;
 }
-
 document.getElementById("reportDate").addEventListener("change",makeReport);
-
 function downloadCSV(){
- let date=document.getElementById("reportDate").value;
- let data=records[date]||{};
+ let date=document.getElementById("reportDate").value;let data=records[date]||{};
  let csv="Roll Number,Name,Class,Date,Status\n";
- students.forEach(s=>{
-  let values=[s.roll,s.name,s.className,date,data[s.roll]||"Not Marked"];
-  csv+=values.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")+"\n";
- });
- let blob=new Blob([csv],{type:"text/csv"});
- let url=URL.createObjectURL(blob);
- let link=document.createElement("a");
- link.href=url;
- link.download="attendance-"+date+".csv";
- link.click();
- URL.revokeObjectURL(url);
+ students.forEach(s=>{let vals=[s.roll,s.name,s.className,date,data[s.roll]||"Not Marked"];csv+=vals.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")+"\n";});
+ let blob=new Blob([csv],{type:"text/csv"});let url=URL.createObjectURL(blob);let a=document.createElement("a");a.href=url;a.download="attendance-"+date+".csv";a.click();URL.revokeObjectURL(url);
 }
 
-// FIX 3 - Dashboard with Absent List
 function dashboard(){
  let data=records[today()]||{};
- let presentCount = Object.values(data).filter(v=>v==="Present").length;
- let absentCount = Object.values(data).filter(v=>v==="Absent").length;
+ let p=Object.values(data).filter(v=>v==="Present").length;
+ let a=Object.values(data).filter(v=>v==="Absent").length;
+ let perc=getAttendancePercent();
+ let low=students.filter(s=>perc[s.roll]<75).length;
  document.getElementById("total").textContent=students.length;
- document.getElementById("present").textContent=presentCount;
- document.getElementById("absent").textContent=absentCount;
- // Low = students absent today (simple logic for demo)
- document.getElementById("low").textContent=absentCount;
- let absentStudents = students.filter(s => data[s.roll]==="Absent");
- document.getElementById("absentList").innerHTML = absentStudents.length ? absentStudents.map(s=>`<p>❌ ${esc(s.name)} - Roll ${esc(s.roll)} - ${esc(s.className)}</p>`).join("") : "<p>All Present 🎉 / No attendance marked yet</p>";
+ document.getElementById("present").textContent=p;
+ document.getElementById("absent").textContent=a;
+ document.getElementById("low").textContent=low;
+ let absentStudents=students.filter(s=>data[s.roll]==="Absent");
+ document.getElementById("absentList").innerHTML=absentStudents.length?absentStudents.map(s=>`<p>❌ ${esc(s.name)} - Roll ${esc(s.roll)}</p>`).join(""):"<p>All Present 🎉 / No attendance marked yet</p>";
+ drawWeekChart();
+}
+
+// --- STEP 4: CHARTS ---
+let weekC,classC,pieC;
+function drawWeekChart(){
+ let labels=[],data=[];
+ for(let i=6;i>=0;i--){let d=new Date();d.setDate(d.getDate()-i);let ds=d.toLocaleDateString("en-CA");labels.push(ds.slice(5));let rec=records[ds]||{};let total=Object.keys(rec).length;let pres=Object.values(rec).filter(v=>v==="Present").length;data.push(total?Math.round((pres/total)*100):0);}
+ if(weekC) weekC.destroy();
+ weekC=new Chart(document.getElementById("weekChart"),{type:'bar',data:{labels:labels,datasets:[{label:'Attendance %',data:data,backgroundColor:'#245b9b'}]},options:{scales:{y:{max:100}}}});
+}
+function updateReports(){
+ let perc=getAttendancePercent();
+ // Class wise - group by className
+ let classes=[...new Set(students.map(s=>s.className))];
+ let classData=classes.map(c=>{let ss=students.filter(s=>s.className===c);let avg=ss.reduce((sum,s)=>sum+perc[s.roll],0)/ (ss.length||1);return Math.round(avg);});
+ // Update class dropdown
+ let sel=document.getElementById("repClass");let cur=sel.value;
+ sel.innerHTML=`<option value="All">All Classes</option>`+classes.map(c=>`<option>${c}</option>`).join("");
+ if(classes.includes(cur)) sel.value=cur;
+
+ if(classC) classC.destroy();
+ classC=new Chart(document.getElementById("classChart"),{type:'bar',data:{labels:classes.length?classes:["No Data"],datasets:[{label:'Attendance %',data:classData.length?classData:[0],backgroundColor:['#2563eb','#22c55e','#f59e0b','#ef4444']}]},options:{scales:{y:{max:100}}}});
+
+ let todayData=records[today()]||{};
+ let p=Object.values(todayData).filter(v=>v==="Present").length;
+ let a=Object.values(todayData).filter(v=>v==="Absent").length;
+ if(p==0&&a==0){p=students.length;a=0;}
+ if(pieC) pieC.destroy();
+ pieC=new Chart(document.getElementById("pieChart"),{type:'pie',data:{labels:['Present','Absent'],datasets:[{data:[p,a],backgroundColor:['#22c55e','#ef4444']}]}});
+}
+
+// --- STEP 5: AI PREDICTION ---
+function updateAI(){
+ let perc=getAttendancePercent();
+ document.getElementById("aiTable").innerHTML=students.map(s=>{
+  let pct=perc[s.roll];
+  let status,cls,predicted;
+  if(pct<75){status="At Risk";cls="risk";predicted=pct-5;}
+  else if(pct<=85){status="Warning";cls="warn";predicted=pct-2;}
+  else{status="Safe";cls="safe";predicted=pct-1;}
+  if(predicted<0) predicted=0;
+  return `<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${pct}%</td><td class="${cls}">${status}</td><td>${predicted}%</td></tr>`;
+ }).join("");
 }
 
 show("home");
